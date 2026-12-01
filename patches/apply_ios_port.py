@@ -46,4 +46,11 @@ if old_rt in ms:
     ms = ms.replace(old_rt, new_rt, 1)
     with open(mods_path, "w") as f: f.write(ms)
 
+
+old_mt = "|| std::to_string(mtime) != value.substr(first + 1, second - first - 1))"
+new_mt = "\n#if !(defined(__APPLE__) && TARGET_OS_IPHONE)\n            || std::to_string(mtime) != value.substr(first + 1, second - first - 1)\n#endif\n            )"
+if old_mt in ms:
+    ms = ms.replace(old_mt, new_mt, 1)
+    with open(mods_path, "w") as f: f.write(ms)
+
 print("Applied iOS port patches successfully!")
