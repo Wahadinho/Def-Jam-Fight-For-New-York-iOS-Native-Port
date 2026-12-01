@@ -9,3 +9,8 @@
 
 ## 3. Shaped Liquid Glass Controls & Layout Editor
 - Replaced heavy `UIVisualEffectView` blur layers with zero-overhead `CAShapeLayer` + `CAGradientLayer` action silhouettes (`Y` Punch, `X` Kick, `A` Grab, `B` Run, `RT` Block, `LT` Strong), grouped Left D-Pad and Right Analog Pad, explicit `SDL_AddGamepadMapping`, and persistent `hud_layout_v5.plist` storage.
+
+
+## 6. Custom Fighter Packs & Native iOS Launcher Integration
+- **In-Memory Manifest & Sandbox Path Normalization (`src/hooks/pc_mods.cpp`):** Rewrites desktop `__IOS_DATA__/`, `/game/`, `/mod-manager/`, and `/mods/` prefixes to the active iOS `Documents` sandbox directory at load time and bypasses desktop `mtime`/runtime version checks and `/var` -> `/private/var` `weakly_canonical` symlink mismatches for Fighter UI texture packs.
+- **Native iOS Launcher URLs, Apple Files & Document Picker (`ios/host_ios.m`, `src/hooks/pc_ui_actions.cpp`):** Routes external links (`Check for updates`, `Open the Thunderstore community`) to `UIApplication openURL:`, folder shortcuts to `shareddocuments://`, and `Browse for ZIP...` to `UIDocumentPickerViewController` with built-in `zlib` `.zip` extraction.
