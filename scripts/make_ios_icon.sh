@@ -17,4 +17,5 @@ cat << 'EOF' > "$ICONSET/Contents.json"
 {"images": [{"size": "60x60", "idiom": "iphone", "filename": "icon_60@2x.png", "scale": "2x"}, {"size": "60x60", "idiom": "iphone", "filename": "icon_60@3x.png", "scale": "3x"}, {"size": "76x76", "idiom": "ipad", "filename": "icon_76@2x.png", "scale": "2x"}, {"size": "83.5x83.5", "idiom": "ipad", "filename": "icon_83.5@2x.png", "scale": "2x"}, {"size": "1024x1024", "idiom": "ios-marketing", "filename": "icon_1024.png", "scale": "1x"}], "info": {"version": 1, "author": "xcode"}}
 EOF
 xcrun actool "$TMP_DIR/Assets.xcassets" --compile "$APP_DIR" --platform iphoneos --minimum-deployment-target 15.0 --app-icon AppIcon --output-partial-info-plist "$TMP_DIR/assetcatalog.plist" >/dev/null
+/usr/libexec/PlistBuddy -c "Merge $TMP_DIR/assetcatalog.plist" "$APP_DIR/Info.plist"
 rm -rf "$TMP_DIR"
