@@ -930,48 +930,49 @@ static NSString *host_ios_sanitize_id(NSString *raw) {
     }
     return out.length > 0 ? out : @"mod-pack";
 }
+static NSString *host_ios_str(id val) {
+    return [val isKindOfClass:[NSString class]] ? (NSString *)val : @"";
+}
+
 int host_ios_refresh_catalogue(const char *data_dir) {
     if (!data_dir || !*data_dir) return 0;
     NSString *dataPath = [NSString stringWithUTF8String:data_dir];
-    NSURL *url = [NSURL URLWithString:@"https://thunderstore.io"];
-    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
-    __block NSData *respData = nil;
-    [[[NSURLSession sharedSession] dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *r, NSError *e) {
-        if (!e && data) respData = data;
-        dispatch_semaphore_signal(sem);
-    }] resume];
-    dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC));
-    if (!respData) return 0;
-    id json = [NSJSONSerialization JSONObjectWithData:respData options:0 error:nil];
-    if (![json isKindOfClass:[NSArray class]]) return 0;
-    NSString *mmDir = [dataPath stringByAppendingPathComponent:@"mod-manager"];
-    [[NSFileManager defaultManager] createDirectoryAtPath:mmDir withIntermediateDirectories:YES attributes:nil error:nil];
-    NSMutableString *ini = [NSMutableString stringWithString:@"[manager]\nmessage=\ncatalogue=Thunderstore community catalogue loaded\n"];
-    int count = 0;
-    for (NSDictionary *pkg in (NSArray *)json) {
-        if (![pkg isKindOfClass:[NSDictionary class]] || [pkg[@"is_deprecated"] boolValue]) continue;
-        NSString *name = pkg[@"name"] ?: @"";
-        NSString *owner = pkg[@"owner"] ?: @"";
-        NSString *fullName = pkg[@"full_name"] ?: name;
-        NSString *pkgUrl = pkg[@"package_url"] ?: @"";
-        NSArray *versions = pkg[@"versions"];
-        NSDictionary *latest = [versions isKindOfClass:[NSArray class]] && versions.count > 0 ? versions.firstObject : nil;
-        if (![latest isKindOfClass:[NSDictionary class]]) continue;
-        NSString *ver = latest[@"version_number"] ?: @"1.0.0";
-        NSString *desc = [latest[@"description"] ?: @"" stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
-        unsigned long long fileSize = [latest[@"file_size"] unsignedLongLongValue];
-        NSArray *cats = pkg[@"categories"];
-        NSString *low = [[NSString stringWithFormat:@"%@ %@ %@", name, desc, [cats componentsJoinedByString:@" "]] lowercaseString];
-        NSString *cat = ([low containsString:@"fighter"] || [low containsString:@"character"] || [low containsString:@"caf"]) ? @"fighters" : (([low containsString:@"language"] || [low containsString:@"translation"] || [low containsString:@"subtitle"]) ? @"languages" : @"textures");
-        NSString *modId = host_ios_sanitize_id(fullName);
-        [ini appendFormat:@"\n[catalogue.%@]\nid=%@\nname=%@\nauthors=%@\ndescription=%@\ninstalled=\nlatest=%@\nload_after=\nchannel=stable\ncategory=%@\npage=%@\nbytes=%llu\ncompatible=1\nrevoked=0\nupdate=0\n", modId, modId, name, owner, desc, ver, cat, pkgUrl, fileSize];
-        count++;
-    }
-    [ini writeToFile:[mmDir stringByAppendingPathComponent:@"view.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
-    return count > 0 ? 1 : 0;
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        NSURL *url = [NSURL URLWithString:@"https://thunderstore.io"];
+        NSData *respData = [NSData dataWithContentsOfURL:url];
+        if (!respData) return;
+        id json = [NSJSONSerialization JSONObjectWithData:respData options:0 error:nil];
+        if (![json isKindOfClass:[NSArray class]]) return;
+        NSString *mmDir = [dataPath stringByAppendingPathComponent:@"mod-manager"];
+        [[NSFileManager defaultManager] createDirectoryAtPath:mmDir withIntermediateDirectories:YES attributes:nil error:nil];
+        NSMutableString *ini = [NSMutableString stringWithString:@"[manager]\nmessage=\ncatalogue=Thunderstore community catalogue loaded\n"];
+        for (NSDictionary *pkg in (NSArray *)json) {
+            if (![pkg isKindOfClass:[NSDictionary class]]) continue;
+            id dep = pkg[@"is_deprecated"];
+            if ([dep respondsToSelector:@selector(boolValue)] && [dep boolValue]) continue;
+            NSString *name = host_ios_str(pkg[@"name"]);
+            NSString *owner = host_ios_str(pkg[@"owner"]);
+            NSString *fullName = host_ios_str(pkg[@"full_name"]);
+            if (fullName.length == 0) fullName = name;
+            NSString *pkgUrl = host_ios_str(pkg[@"package_url"]);
+            NSArray *versions = [pkg[@"versions"] isKindOfClass:[NSArray class]] ? pkg[@"versions"] : nil;
+            NSDictionary *latest = (versions.count > 0 && [versions.firstObject isKindOfClass:[NSDictionary class]]) ? versions.firstObject : nil;
+            if (!latest) continue;
+            NSString *ver = host_ios_str(latest[@"version_number"]);
+            if (ver.length == 0) ver = @"1.0.0";
+            NSString *desc = [host_ios_str(latest[@"description"]) stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
+            id fsz = latest[@"file_size"];
+            unsigned long long fileSize = [fsz respondsToSelector:@selector(unsignedLongLongValue)] ? [fsz unsignedLongLongValue] : 0;
+            NSArray *cats = [pkg[@"categories"] isKindOfClass:[NSArray class]] ? pkg[@"categories"] : @[];
+            NSString *low = [[NSString stringWithFormat:@"%@ %@ %@", name, desc, [cats componentsJoinedByString:@" "]] lowercaseString];
+            NSString *cat = ([low containsString:@"fighter"] || [low containsString:@"character"] || [low containsString:@"caf"]) ? @"fighters" : (([low containsString:@"language"] || [low containsString:@"translation"] || [low containsString:@"subtitle"]) ? @"languages" : @"textures");
+            NSString *modId = host_ios_sanitize_id(fullName);
+            [ini appendFormat:@"\n[catalogue.%@]\nid=%@\nname=%@\nauthors=%@\ndescription=%@\ninstalled=\nlatest=%@\nload_after=\nchannel=stable\ncategory=%@\npage=%@\nbytes=%llu\ncompatible=1\nrevoked=0\nupdate=0\n", modId, modId, name, owner, desc, ver, cat, pkgUrl, fileSize];
+        }
+        [ini writeToFile:[mmDir stringByAppendingPathComponent:@"view.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    });
+    return 1;
 }
-
-
 
 static BOOL host_ios_unzip_to(NSString *zipPath, NSString *destDir) {
     NSData *data = [NSData dataWithContentsOfFile:zipPath];
