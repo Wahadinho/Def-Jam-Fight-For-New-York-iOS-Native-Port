@@ -856,3 +856,64 @@ int host_ios_open_target(const char *target) {
     return 1;
 }
 
+
+
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+
+typedef void (*HostIOSFilePickedCallback)(const char *path);
+static HostIOSFilePickedCallback g_ios_file_cb = NULL;
+
+@interface HostIOSDocumentPickerDelegate : NSObject <UIDocumentPickerDelegate>
+@end
+
+@implementation HostIOSDocumentPickerDelegate
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSURL *url = urls.firstObject;
+    HostIOSFilePickedCallback cb = g_ios_file_cb;
+    g_ios_file_cb = NULL;
+    if (cb) {
+        cb(url ? [[url path] UTF8String] : "");
+    }
+}
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+    HostIOSFilePickedCallback cb = g_ios_file_cb;
+    g_ios_file_cb = NULL;
+    if (cb) {
+        cb("");
+    }
+}
+@end
+
+static HostIOSDocumentPickerDelegate *g_picker_delegate = nil;
+
+void host_ios_pick_file(HostIOSFilePickedCallback callback) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        g_ios_file_cb = callback;
+        if (!g_picker_delegate) {
+            g_picker_delegate = [[HostIOSDocumentPickerDelegate alloc] init];
+        }
+        NSArray<UTType *> *types = @[UTTypeItem, UTTypeData, UTTypeArchive, UTTypeAudio];
+        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:YES];
+        picker.delegate = g_picker_delegate;
+        picker.allowsMultipleSelection = NO;
+        UIViewController *rootVC = nil;
+        for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+            if ([scene isKindOfClass:[UIWindowScene class]]) {
+                for (UIWindow *w in ((UIWindowScene *)scene).windows) {
+                    if (w.isKeyWindow) { rootVC = w.rootViewController; break; }
+                }
+            }
+            if (rootVC) break;
+        }
+        while (rootVC.presentedViewController) {
+            rootVC = rootVC.presentedViewController;
+        }
+        if (rootVC) {
+            [rootVC presentViewController:picker animated:YES completion:nil];
+        } else if (callback) {
+            g_ios_file_cb = NULL;
+            callback("");
+        }
+    });
+}
+

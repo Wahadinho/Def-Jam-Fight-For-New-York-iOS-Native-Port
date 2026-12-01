@@ -83,3 +83,12 @@ if "TargetConditionals.h" not in _at: _at = "#include <TargetConditionals.h>\n" 
 _om = "#elif defined(__APPLE__)\n    ok = spawn_detached(\"/usr/bin/open\", reveal ? std::vector<std::string>{\"open\", \"-R\", path}\n                                                : std::vector<std::string>{\"open\", path});"
 _nm = "#elif defined(__APPLE__)\n#if TARGET_OS_IPHONE\n    ok = host_ios_open_target(path.c_str()) != 0;\n#else\n    ok = spawn_detached(\"/usr/bin/open\", reveal ? std::vector<std::string>{\"open\", \"-R\", path}\n                                                : std::vector<std::string>{\"open\", path});\n#endif"
 if _om in _at: open(_act, "w").write(_at.replace(_om, _nm, 1))
+
+_act2 = os.path.join(repo, "src/hooks/pc_ui_actions.cpp")
+_at2 = open(_act2).read()
+if "host_ios_pick_file" not in _at2:
+    _at2 = "extern \"C\" void host_ios_pick_file(void (*callback)(const char *path));\n" + _at2
+    _oac = "    static const SDL_DialogFileFilter filters[] = {{\"Fighter packs (*.zip)\", \"zip\"}, {\"All files\", \"*\"}};\n    SDL_ShowOpenFileDialog(archive_dialog_done, nullptr, nullptr, filters, 2, nullptr, false);"
+    _nac = "#if defined(__APPLE__) && TARGET_OS_IPHONE\n    host_ios_pick_file([](const char *p) { if (p && *p) archive_drop(p); });\n#else\n    static const SDL_DialogFileFilter filters[] = {{\"Fighter packs (*.zip)\", \"zip\"}, {\"All files\", \"*\"}};\n    SDL_ShowOpenFileDialog(archive_dialog_done, nullptr, nullptr, filters, 2, nullptr, false);\n#endif"
+    _at2 = _at2.replace(_oac, _nac, 1)
+    open(_act2, "w").write(_at2)
