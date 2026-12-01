@@ -830,7 +830,7 @@ void host_ios_setup_env(void)
 }
 
 
-extern "C" int host_ios_open_target(const char *target) {
+int host_ios_open_target(const char *target) {
     if (!target || !*target) return 0;
     NSString *str = [NSString stringWithUTF8String:target];
     if (!str) return 0;
