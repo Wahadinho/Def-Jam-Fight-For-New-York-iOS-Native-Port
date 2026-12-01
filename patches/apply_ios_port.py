@@ -76,3 +76,10 @@ _mt4 = open(_mp4).read()
 _o4 = "pos += droot.size();\n                }"
 _n4 = _o4 + "\n                for (const char *sub : {\"/game/\", \"/mod-manager/\", \"/mods/\"}) { size_t sp = kv.second.find(sub); size_t pipe = kv.second.rfind(\"|\", sp); size_t start = (pipe != std::string::npos) ? pipe + 1 : 0; if (sp != std::string::npos && kv.second.compare(start, droot.size(), droot) != 0) kv.second.replace(start, sp + 1 - start, droot); }"
 if _o4 in _mt4: open(_mp4, "w").write(_mt4.replace(_o4, _n4, 1))
+
+_act = os.path.join(repo, "src/hooks/pc_ui_actions.cpp")
+_at = open(_act).read()
+if "TargetConditionals.h" not in _at: _at = "#include <TargetConditionals.h>\n" + _at
+_om = "#elif defined(__APPLE__)\n    ok = spawn_detached(\"/usr/bin/open\", reveal ? std::vector<std::string>{\"open\", \"-R\", path}\n                                                : std::vector<std::string>{\"open\", path});"
+_nm = "#elif defined(__APPLE__)\n#if TARGET_OS_IPHONE\n    extern \"C\" int host_ios_open_target(const char *target);\n    ok = host_ios_open_target(path.c_str()) != 0;\n#else\n    ok = spawn_detached(\"/usr/bin/open\", reveal ? std::vector<std::string>{\"open\", \"-R\", path}\n                                                : std::vector<std::string>{\"open\", path});\n#endif"
+if _om in _at: open(_act, "w").write(_at.replace(_om, _nm, 1))

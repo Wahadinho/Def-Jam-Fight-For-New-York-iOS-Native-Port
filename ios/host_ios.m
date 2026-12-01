@@ -828,3 +828,28 @@ void host_ios_setup_env(void)
         EnsureVirtualGamepad();
     }
 }
+
+
+extern "C" int host_ios_open_target(const char *target) {
+    if (!target || !*target) return 0;
+    NSString *str = [NSString stringWithUTF8String:target];
+    if (!str) return 0;
+    NSURL *url = nil;
+    if ([str hasPrefix:@"http://"] || [str hasPrefix:@"https://"]) {
+        url = [NSURL URLWithString:str];
+    } else {
+        NSString *dir = str;
+        BOOL isDir = NO;
+        if (![[NSFileManager defaultManager] fileExistsAtPath:dir isDirectory:&isDir] || !isDir) {
+            dir = [str stringByDeletingLastPathComponent];
+        }
+        NSString *encoded = [dir stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLPathAllowedCharacterSet]];
+        url = [NSURL URLWithString:[NSString stringWithFormat:@"shareddocuments://%@", encoded]];
+    }
+    if (!url) return 0;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
+    });
+    return 1;
+}
+
