@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>CFBundleDisplayName</key><string>Def Jam FFNY</string>
 	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
-	<key>CFBundleIdentifier</key><string>com.wahadinho.defjamffny.ios</string>
+	<key>CFBundleIdentifier</key><string>www.vrkutak.com.dfffny</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>DefJamFFNY</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
