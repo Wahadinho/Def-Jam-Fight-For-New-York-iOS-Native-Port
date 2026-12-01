@@ -70,3 +70,9 @@ _mt3 = open(_mp3).read()
 _o3 = "auto manifest = projection(root() / \"fighter-manifest.ini\");"
 _n3 = _o3 + "\n#if defined(__APPLE__) && TARGET_OS_IPHONE\n    { std::string droot = folder_path(Folder::Data) + \"/\"; for (auto &sec : manifest) for (auto &kv : sec.second) { size_t pos = 0; while ((pos = kv.second.find(\"__IOS_DATA__/\", pos)) != std::string::npos) { kv.second.replace(pos, 13, droot); pos += droot.size(); } } }\n#endif"
 if _o3 in _mt3: open(_mp3, "w").write(_mt3.replace(_o3, _n3, 1))
+
+_mp4 = os.path.join(repo, "src/hooks/pc_mods.cpp")
+_mt4 = open(_mp4).read()
+_o4 = "pos += droot.size();\n                }"
+_n4 = _o4 + "\n                for (const char *sub : {\"/game/\", \"/mod-manager/\", \"/mods/\"}) { size_t sp = kv.second.find(sub); size_t pipe = kv.second.rfind(\"|\", sp); size_t start = (pipe != std::string::npos) ? pipe + 1 : 0; if (sp != std::string::npos && kv.second.compare(start, droot.size(), droot) != 0) kv.second.replace(start, sp + 1 - start, droot); }"
+if _o4 in _mt4: open(_mp4, "w").write(_mt4.replace(_o4, _n4, 1))
