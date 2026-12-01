@@ -58,3 +58,9 @@ print("Applied iOS port patches successfully!")
 _mp = os.path.join(repo, "src/hooks/pc_mods.cpp")
 _mt = open(_mp).read()
 if "TargetConditionals.h" not in _mt: open(_mp, "w").write("#include <TargetConditionals.h>\n" + _mt)
+
+_mp2 = os.path.join(repo, "src/hooks/pc_mods.cpp")
+_mt2 = open(_mp2).read()
+_o2 = "|| fs::weakly_canonical(folder,error)!=folder || error"
+_n2 = "\n#if !(defined(__APPLE__) && TARGET_OS_IPHONE)\n        || fs::weakly_canonical(folder,error)!=folder\n#endif\n        || error"
+if _o2 in _mt2: open(_mp2, "w").write(_mt2.replace(_o2, _n2, 1))
