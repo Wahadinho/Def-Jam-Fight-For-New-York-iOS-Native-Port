@@ -917,3 +917,146 @@ void host_ios_pick_file(HostIOSFilePickedCallback callback) {
     });
 }
 
+
+
+#include <zlib.h>
+static NSString *host_ios_sanitize_id(NSString *raw) {
+    NSMutableString *out = [NSMutableString string];
+    for (NSUInteger i = 0; i < raw.length; i++) {
+        unichar c = [raw characterAtIndex:i];
+        if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 95 || c == 46) [out appendFormat:@"%C", c];
+        else if (c >= 65 && c <= 90) [out appendFormat:@"%C", (unichar)(c + 32)];
+        else [out appendString:@"-"];
+    }
+    return out.length > 0 ? out : @"mod-pack";
+}
+int host_ios_refresh_catalogue(const char *data_dir) {
+    if (!data_dir || !*data_dir) return 0;
+    NSString *dataPath = [NSString stringWithUTF8String:data_dir];
+    NSURL *url = [NSURL URLWithString:@"https://thunderstore.io"];
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    __block NSData *respData = nil;
+    [[[NSURLSession sharedSession] dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *r, NSError *e) {
+        if (!e && data) respData = data;
+        dispatch_semaphore_signal(sem);
+    }] resume];
+    dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC));
+    if (!respData) return 0;
+    id json = [NSJSONSerialization JSONObjectWithData:respData options:0 error:nil];
+    if (![json isKindOfClass:[NSArray class]]) return 0;
+    NSString *mmDir = [dataPath stringByAppendingPathComponent:@"mod-manager"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:mmDir withIntermediateDirectories:YES attributes:nil error:nil];
+    NSMutableString *ini = [NSMutableString stringWithString:@"[manager]\nmessage=\ncatalogue=Thunderstore community catalogue loaded\n"];
+    int count = 0;
+    for (NSDictionary *pkg in (NSArray *)json) {
+        if (![pkg isKindOfClass:[NSDictionary class]] || [pkg[@"is_deprecated"] boolValue]) continue;
+        NSString *name = pkg[@"name"] ?: @"";
+        NSString *owner = pkg[@"owner"] ?: @"";
+        NSString *fullName = pkg[@"full_name"] ?: name;
+        NSString *pkgUrl = pkg[@"package_url"] ?: @"";
+        NSArray *versions = pkg[@"versions"];
+        NSDictionary *latest = [versions isKindOfClass:[NSArray class]] && versions.count > 0 ? versions.firstObject : nil;
+        if (![latest isKindOfClass:[NSDictionary class]]) continue;
+        NSString *ver = latest[@"version_number"] ?: @"1.0.0";
+        NSString *desc = [latest[@"description"] ?: @"" stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
+        unsigned long long fileSize = [latest[@"file_size"] unsignedLongLongValue];
+        NSArray *cats = pkg[@"categories"];
+        NSString *low = [[NSString stringWithFormat:@"%@ %@ %@", name, desc, [cats componentsJoinedByString:@" "]] lowercaseString];
+        NSString *cat = ([low containsString:@"fighter"] || [low containsString:@"character"] || [low containsString:@"caf"]) ? @"fighters" : (([low containsString:@"language"] || [low containsString:@"translation"] || [low containsString:@"subtitle"]) ? @"languages" : @"textures");
+        NSString *modId = host_ios_sanitize_id(fullName);
+        [ini appendFormat:@"\n[catalogue.%@]\nid=%@\nname=%@\nauthors=%@\ndescription=%@\ninstalled=\nlatest=%@\nload_after=\nchannel=stable\ncategory=%@\npage=%@\nbytes=%llu\ncompatible=1\nrevoked=0\nupdate=0\n", modId, modId, name, owner, desc, ver, cat, pkgUrl, fileSize];
+        count++;
+    }
+    [ini writeToFile:[mmDir stringByAppendingPathComponent:@"view.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    return count > 0 ? 1 : 0;
+}
+
+
+
+static BOOL host_ios_unzip_to(NSString *zipPath, NSString *destDir) {
+    NSData *data = [NSData dataWithContentsOfFile:zipPath];
+    if (!data || data.length < 22) return NO;
+    const uint8_t *bytes = (const uint8_t *)data.bytes;
+    NSUInteger len = data.length;
+    NSInteger eocd = -1;
+    NSUInteger minSearch = len > 65557 ? len - 65557 : 0;
+    for (NSInteger i = (NSInteger)len - 22; i >= (NSInteger)minSearch; i--) {
+        if (bytes[i] == 0x50 && bytes[i+1] == 0x4b && bytes[i+2] == 0x05 && bytes[i+3] == 0x06) { eocd = i; break; }
+    }
+    if (eocd < 0) return NO;
+    uint16_t entries = *(const uint16_t *)(bytes + eocd + 10);
+    uint32_t cdOffset = *(const uint32_t *)(bytes + eocd + 16);
+    NSUInteger pos = cdOffset;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm createDirectoryAtPath:destDir withIntermediateDirectories:YES attributes:nil error:nil];
+    for (uint16_t e = 0; e < entries && pos + 46 <= len; e++) {
+        if (bytes[pos] != 0x50 || bytes[pos+1] != 0x4b || bytes[pos+2] != 0x01 || bytes[pos+3] != 0x02) break;
+        uint16_t method = *(const uint16_t *)(bytes + pos + 10);
+        uint32_t compSize = *(const uint32_t *)(bytes + pos + 20);
+        uint32_t uncompSize = *(const uint32_t *)(bytes + pos + 24);
+        uint16_t nameLen = *(const uint16_t *)(bytes + pos + 28);
+        uint16_t extraLen = *(const uint16_t *)(bytes + pos + 30);
+        uint16_t commentLen = *(const uint16_t *)(bytes + pos + 32);
+        uint32_t localOffset = *(const uint32_t *)(bytes + pos + 42);
+        if (pos + 46 + nameLen > len) break;
+        NSString *relName = [[NSString alloc] initWithBytes:bytes + pos + 46 length:nameLen encoding:NSUTF8StringEncoding];
+        pos += 46 + nameLen + extraLen + commentLen;
+        if (!relName || [relName containsString:@".."]) continue;
+        NSString *fullOut = [destDir stringByAppendingPathComponent:relName];
+        if ([relName hasSuffix:@"/"]) { [fm createDirectoryAtPath:fullOut withIntermediateDirectories:YES attributes:nil error:nil]; continue; }
+        if (localOffset + 30 > len) continue;
+        uint16_t lNameLen = *(const uint16_t *)(bytes + localOffset + 26);
+        uint16_t lExtraLen = *(const uint16_t *)(bytes + localOffset + 28);
+        NSUInteger dataStart = localOffset + 30 + lNameLen + lExtraLen;
+        if (dataStart + compSize > len) continue;
+        [fm createDirectoryAtPath:[fullOut stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:nil];
+        if (method == 0) [[NSData dataWithBytes:bytes + dataStart length:compSize] writeToFile:fullOut atomically:YES];
+        else if (method == 8) {
+            NSMutableData *outBuf = [NSMutableData dataWithLength:uncompSize];
+            z_stream strm = {0};
+            strm.next_in = (Bytef *)(bytes + dataStart); strm.avail_in = compSize;
+            strm.next_out = (Bytef *)outBuf.mutableBytes; strm.avail_out = uncompSize;
+            if (inflateInit2(&strm, -MAX_WBITS) == Z_OK) {
+                int ret = inflate(&strm, Z_FINISH); inflateEnd(&strm);
+                if (ret == Z_STREAM_END) [outBuf writeToFile:fullOut atomically:YES];
+            }
+        }
+    }
+    return YES;
+}
+int host_ios_install_local_zip(const char *data_dir, const char *zip_path, char *out_msg, int out_msg_len) {
+    if (!data_dir || !zip_path || !*zip_path) return 0;
+    NSString *dataPath = [NSString stringWithUTF8String:data_dir];
+    NSString *zipStr = [NSString stringWithUTF8String:zip_path];
+    NSString *tmpDir = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    if (!host_ios_unzip_to(zipStr, tmpDir)) { if (out_msg) snprintf(out_msg, out_msg_len, "Could not read ZIP archive."); return 0; }
+    NSString *modsDir = [dataPath stringByAppendingPathComponent:@"mods"];
+    [fm createDirectoryAtPath:modsDir withIntermediateDirectories:YES attributes:nil error:nil];
+    NSArray<NSString *> *items = [fm contentsOfDirectoryAtPath:tmpDir error:nil];
+    BOOL foundFighter = NO; int installedCount = 0;
+    for (NSString *item in items) {
+        if ([item hasPrefix:@"."]) continue;
+        NSString *sub = [tmpDir stringByAppendingPathComponent:item];
+        BOOL isDir = NO;
+        if ([fm fileExistsAtPath:sub isDirectory:&isDir] && isDir) {
+            if ([fm fileExistsAtPath:[sub stringByAppendingPathComponent:@"fighters.json"]]) foundFighter = YES;
+            if ([fm fileExistsAtPath:[sub stringByAppendingPathComponent:@"manifest.ini"]] || [fm fileExistsAtPath:[sub stringByAppendingPathComponent:@"language.ini"]] || [fm fileExistsAtPath:[sub stringByAppendingPathComponent:@"fighters.json"]]) {
+                NSString *target = [modsDir stringByAppendingPathComponent:item];
+                [fm removeItemAtPath:target error:nil]; [fm copyItemAtPath:sub toPath:target error:nil];
+                installedCount++;
+            }
+        }
+    }
+    if (installedCount == 0 && ([fm fileExistsAtPath:[tmpDir stringByAppendingPathComponent:@"manifest.ini"]] || [fm fileExistsAtPath:[tmpDir stringByAppendingPathComponent:@"language.ini"]])) {
+        NSString *baseName = host_ios_sanitize_id([[zipStr lastPathComponent] stringByDeletingPathExtension]);
+        NSString *target = [modsDir stringByAppendingPathComponent:baseName];
+        [fm removeItemAtPath:target error:nil]; [fm copyItemAtPath:tmpDir toPath:target error:nil];
+        installedCount = 1;
+    }
+    [fm removeItemAtPath:tmpDir error:nil];
+    if (foundFighter) { if (out_msg) snprintf(out_msg, out_msg_len, "Fighter ZIP extracted to mods/. Run prepare_ios_mods.sh on Mac/PC to compile fighter binaries."); return 1; }
+    if (installedCount > 0) { if (out_msg) snprintf(out_msg, out_msg_len, "Mod installed into mods/. Enable it in Installed mods."); return 1; }
+    if (out_msg) snprintf(out_msg, out_msg_len, "No manifest.ini or language.ini found in ZIP."); return 0;
+}
+

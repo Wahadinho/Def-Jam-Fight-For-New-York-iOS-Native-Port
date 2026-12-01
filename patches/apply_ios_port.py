@@ -92,3 +92,18 @@ if "host_ios_pick_file" not in _at2:
     _nac = "#if defined(__APPLE__) && TARGET_OS_IPHONE\n    host_ios_pick_file([](const char *p) { if (p && *p) archive_drop(p); });\n#else\n    static const SDL_DialogFileFilter filters[] = {{\"Fighter packs (*.zip)\", \"zip\"}, {\"All files\", \"*\"}};\n    SDL_ShowOpenFileDialog(archive_dialog_done, nullptr, nullptr, filters, 2, nullptr, false);\n#endif"
     _at2 = _at2.replace(_oac, _nac, 1)
     open(_act2, "w").write(_at2)
+
+_act2 = os.path.join(repo, "src/hooks/pc_ui_actions.cpp")
+_at2 = open(_act2).read()
+if "host_ios_pick_file" not in _at2:
+    _at2 = "extern \"C\" void host_ios_pick_file(void (*callback)(const char *path));\n" + _at2
+    _oac = "    static const SDL_DialogFileFilter filters[] = {{\"Fighter packs (*.zip)\", \"zip\"}, {\"All files\", \"*\"}};\n    SDL_ShowOpenFileDialog(archive_dialog_done, nullptr, nullptr, filters, 2, nullptr, false);"
+    _nac = "#if defined(__APPLE__) && TARGET_OS_IPHONE\n    host_ios_pick_file([](const char *p) { if (p && *p) archive_drop(p); });\n#else\n    static const SDL_DialogFileFilter filters[] = {{\"Fighter packs (*.zip)\", \"zip\"}, {\"All files\", \"*\"}};\n    SDL_ShowOpenFileDialog(archive_dialog_done, nullptr, nullptr, filters, 2, nullptr, false);\n#endif"
+    open(_act2, "w").write(_at2.replace(_oac, _nac, 1))
+_mp5 = os.path.join(repo, "src/hooks/pc_mods.cpp")
+_mt5 = open(_mp5).read()
+if "host_ios_refresh_catalogue" not in _mt5:
+    _mt5 = "extern \"C\" int host_ios_refresh_catalogue(const char *data_dir);\nextern \"C\" int host_ios_install_local_zip(const char *data_dir, const char *zip_path, char *out_msg, int out_msg_len);\n" + _mt5
+    _osj = "    if (!id.empty() && command != \"install-local\" && !pack_name(id)) return false;"
+    _nsj = _osj + "\n#if defined(__APPLE__) && TARGET_OS_IPHONE\n    if (command == \"refresh\" || command == \"check-updates\") { std::string ddir = folder_path(Folder::Data); int ok = host_ios_refresh_catalogue(ddir.c_str()); if (ok) { read_view(); status = \"Catalogue updated from Thunderstore.\"; } else if (command == \"refresh\") { status = \"Could not reach Thunderstore catalogue.\"; } return ok != 0; }\n    if (command == \"install-local\") { std::string ddir = folder_path(Folder::Data); char msg[512] = {}; int ok = host_ios_install_local_zip(ddir.c_str(), id.c_str(), msg, sizeof(msg)); status = msg; if (ok) read_view(); return ok != 0; }\n#endif"
+    open(_mp5, "w").write(_mt5.replace(_osj, _nsj, 1))
