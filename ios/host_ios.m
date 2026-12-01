@@ -934,6 +934,8 @@ static NSString *host_ios_str(id val) {
     return [val isKindOfClass:[NSString class]] ? (NSString *)val : @"";
 }
 
+volatile int g_ios_catalogue_dirty = 0;
+int host_ios_consume_catalogue_dirty(void) { if (!g_ios_catalogue_dirty) return 0; g_ios_catalogue_dirty = 0; return 1; }
 int host_ios_refresh_catalogue(const char *data_dir) {
     if (!data_dir || !*data_dir) return 0;
     NSString *dataPath = [NSString stringWithUTF8String:data_dir];
@@ -969,7 +971,14 @@ int host_ios_refresh_catalogue(const char *data_dir) {
             NSString *modId = host_ios_sanitize_id(fullName);
             [ini appendFormat:@"\n[catalogue.%@]\nid=%@\nname=%@\nauthors=%@\ndescription=%@\ninstalled=\nlatest=%@\nload_after=\nchannel=stable\ncategory=%@\npage=%@\nbytes=%llu\ncompatible=1\nrevoked=0\nupdate=0\n", modId, modId, name, owner, desc, ver, cat, pkgUrl, fileSize];
         }
-        [ini writeToFile:[mmDir stringByAppendingPathComponent:@"view.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        NSString *vp = [mmDir stringByAppendingPathComponent:@"view.ini"];
+        NSString *oldIni = [NSString stringWithContentsOfFile:vp encoding:NSUTF8StringEncoding error:nil];
+        if (oldIni) {
+            NSRange r = [oldIni rangeOfString:@"\n[installed."];
+            if (r.location != NSNotFound) [ini appendString:[oldIni substringFromIndex:r.location]];
+        }
+        [ini writeToFile:vp atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        g_ios_catalogue_dirty = 1;
     });
     return 1;
 }
