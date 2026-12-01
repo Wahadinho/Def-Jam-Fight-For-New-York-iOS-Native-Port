@@ -7,6 +7,12 @@ Static XBE recompilation of *Def Jam: Fight for NY* (Original Xbox) ported nativ
 - **Shaped Liquid Glass Touch Controls:** Action-shaped translucent buttons matching the Original Xbox layout (`Y` Punch, `X` Kick, `A` Grab, `B` Run, `RT` Block, `LT` Strong), grouped Left D-Pad, grouped Right Analog directional pad for Blazin' moves, and an interactive **Drag & Pinch-to-Resize Layout Editor**.
 - **External Game Files via Apple Files App:** Supports lightweight `.ipa` sideloading where your extracted Xbox `game/` folder (`default.xbe`) lives inside `On My iPad / iPhone -> Def Jam FFNY -> game/`.
 
+
+## iOS Launcher & Mod Manager
+- **Open the Thunderstore community & Check for updates:** Opens the Thunderstore mod page or this repository's GitHub Releases directly in Safari / your default browser.
+- **Open Mods Folder & Browse for ZIP...:** Opens the iOS **Files** app (`Def Jam FFNY/mods/`) or the native iOS Document Picker to select and extract downloaded `.zip` texture/language packs directly on-device.
+- **Known Limitation (`Refresh catalogue`):** Fetching the live mod catalogue directly inside the launcher UI is not currently supported on iOS; use **Open the Thunderstore community** to download mod `.zip` archives in your browser and import them via **Browse for ZIP...** (or `prepare_ios_mods.sh` for Fighter packs).
+
 ## Building from Source (macOS)
 1. Install Xcode, CMake, Ninja, and GitHub CLI (`gh`).
 2. Clone this repository: `gh repo clone Wahadinho/Def-Jam-Fight-For-New-York-iOS-Native-Port`
