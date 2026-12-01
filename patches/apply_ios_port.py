@@ -64,3 +64,9 @@ _mt2 = open(_mp2).read()
 _o2 = "|| fs::weakly_canonical(folder,error)!=folder || error"
 _n2 = "\n#if !(defined(__APPLE__) && TARGET_OS_IPHONE)\n        || fs::weakly_canonical(folder,error)!=folder\n#endif\n        || error"
 if _o2 in _mt2: open(_mp2, "w").write(_mt2.replace(_o2, _n2, 1))
+
+_mp3 = os.path.join(repo, "src/hooks/pc_mods.cpp")
+_mt3 = open(_mp3).read()
+_o3 = "auto manifest = projection(root() / \"fighter-manifest.ini\");"
+_n3 = _o3 + "\n#if defined(__APPLE__) && TARGET_OS_IPHONE\n    { std::string droot = folder_path(Folder::Data) + \"/\"; for (auto &sec : manifest) for (auto &kv : sec.second) { size_t pos = 0; while ((pos = kv.second.find(\"__IOS_DATA__/\", pos)) != std::string::npos) { kv.second.replace(pos, 13, droot); pos += droot.size(); } } }\n#endif"
+if _o3 in _mt3: open(_mp3, "w").write(_mt3.replace(_o3, _n3, 1))
