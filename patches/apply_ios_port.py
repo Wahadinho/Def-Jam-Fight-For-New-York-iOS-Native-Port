@@ -54,3 +54,7 @@ if old_mt in ms:
     with open(mods_path, "w") as f: f.write(ms)
 
 print("Applied iOS port patches successfully!")
+
+_mp = os.path.join(repo, "src/hooks/pc_mods.cpp")
+_mt = open(_mp).read()
+if "TargetConditionals.h" not in _mt: open(_mp, "w").write("#include <TargetConditionals.h>\n" + _mt)
