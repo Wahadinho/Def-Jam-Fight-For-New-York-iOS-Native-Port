@@ -25,4 +25,7 @@ Parts of the iOS/iPadOS platform adaptation, Liquid Glass UIKit controls, build 
 
 ## Mods & Custom Music
 - Copy extracted **Texture Packs** or **Language Mods** into `On My iPad / iPhone -> Def Jam FFNY -> mods/`, then enable them in-game via **MENU -> Mods**.
-- For **Fighter Mods** (e.g., custom characters with `fighters.json`), compose them first on desktop and copy both `mods/` and `mod-manager/` into your iOS `Def Jam FFNY` Documents folder.
+- For **Fighter Mods** (e.g., custom characters like 2Pac with `fighters.json`):
+  1. On macOS, run `./scripts/prepare_ios_mods.sh /path/to/fighter-mod.zip <mod-folder-id>` (this compiles the fighter resources into `~/Desktop/DefJamFFNY-iOS-Mods/`).
+  2. Copy both `mods/` and `mod-manager/` from that output folder into `On My iPad / iPhone -> Def Jam FFNY` via Apple's **Files** app (no `.ipa` rebuild needed).
+  3. **Adding more fighters later:** Keep the same output folder on your Mac and run `./scripts/prepare_ios_mods.sh` again with the next `.zip` — all enabled fighters will be merged together without affecting your `save/` folder.
