@@ -252,7 +252,7 @@ if(DEFJAM_BUILD_GAME)
             set_target_properties(${PROJECT_NAME} PROPERTIES
                 MACOSX_BUNDLE TRUE
                 MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/ios/Info.plist"
-                XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.wahad.defjamffny"
+                XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "www.vrkutak.com.dfffny"
                 XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET "15.0"
                 XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
                 XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "Apple Development"
