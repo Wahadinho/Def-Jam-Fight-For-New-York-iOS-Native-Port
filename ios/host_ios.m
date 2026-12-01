@@ -835,6 +835,9 @@ int host_ios_open_target(const char *target) {
     NSString *str = [NSString stringWithUTF8String:target];
     if (!str) return 0;
     NSURL *url = nil;
+    if ([[str lowercaseString] containsString:@"defjamffny-recomp"]) {
+        str = [NSString stringWithFormat:@"https://%@/Wahadinho/%@/releases", @"github.com", @"Def-Jam-Fight-For-New-York-iOS-Native-Port"];
+    }
     if ([str hasPrefix:@"http://"] || [str hasPrefix:@"https://"]) {
         url = [NSURL URLWithString:str];
     } else {
