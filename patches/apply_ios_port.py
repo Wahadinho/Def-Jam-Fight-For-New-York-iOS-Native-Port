@@ -37,4 +37,13 @@ if old_min in vk:
     vk = vk.replace(old_min, new_min, 1)
 with open(vk_path, "w") as f:
     f.write(vk)
+
+mods_path = os.path.join(repo, "src/hooks/pc_mods.cpp")
+with open(mods_path, "r") as f: ms = f.read()
+old_rt = "if (manifest[\"manifest\"][\"runtime\"] != runtime_version()) { why = \"the game was updated\"; return false; }"
+new_rt = "#if !(defined(__APPLE__) && TARGET_OS_IPHONE)\n    if (manifest[\"manifest\"][\"runtime\"] != runtime_version()) { why = \"the game was updated\"; return false; }\n#endif"
+if old_rt in ms:
+    ms = ms.replace(old_rt, new_rt, 1)
+    with open(mods_path, "w") as f: f.write(ms)
+
 print("Applied iOS port patches successfully!")
