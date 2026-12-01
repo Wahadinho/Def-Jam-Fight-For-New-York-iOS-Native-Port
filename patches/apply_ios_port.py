@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+import os, sys, shutil
+
+repo = os.path.abspath(sys.argv)
+deps = os.path.abspath(sys.argv) if len(sys.argv) > 2 else os.path.expanduser("~/XboxRecompProject/deps-ios")
+port_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+shutil.copy2(os.path.join(port_root, "ios/host_ios.m"), os.path.join(repo, "src/host_ios.m"))
+os.makedirs(os.path.join(repo, "cmake/ios"), exist_ok=True)
+shutil.copy2(os.path.join(port_root, "ios/Info.plist"), os.path.join(repo, "cmake/ios/Info.plist"))
+
+with open(os.path.join(port_root, "patches/CMakeLists.ios.txt"), "r") as f:
+    cm = f.read().replace("/Users/wahad/XboxRecompProject/deps-ios", deps)
+with open(os.path.join(repo, "CMakeLists.txt"), "w") as f:
+    f.write(cm)
+
+hp_path = os.path.join(repo, "src/host_posix.c")
+with open(hp_path, "r") as f:
+    hp = f.read()
+if "host_ios_setup_env" not in hp:
+    hp = hp.replace("int host_posix_run(int (*game_main)(void))\n{", "int host_posix_run(int (*game_main)(void))\n{\n#if defined(__APPLE__) && TARGET_OS_IPHONE\n    extern void host_ios_setup_env(void);\n    host_ios_setup_env();\n#endif")
+old_win = "    s_window = SDL_CreateWindow(r->title, r->w, r->h,\n                                SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE\n                                | SDL_WINDOW_HIGH_PIXEL_DENSITY);"
+new_win = "#if defined(__APPLE__) && TARGET_OS_IPHONE\n    s_window = SDL_CreateWindow(r->title, r->w, r->h,\n                                SDL_WINDOW_VULKAN | SDL_WINDOW_FULLSCREEN\n                                | SDL_WINDOW_HIGH_PIXEL_DENSITY);\n#else\n    s_window = SDL_CreateWindow(r->title, r->w, r->h,\n                                SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE\n                                | SDL_WINDOW_HIGH_PIXEL_DENSITY);\n#endif"
+if old_win in hp:
+    hp = hp.replace(old_win, new_win, 1)
+if "host_ios_attach_to_sdl_window" not in hp:
+    hp = hp.replace("    r->ok = SDL_Vulkan_CreateSurface(s_window, (VkInstance)r->instance, NULL,\n                                     (VkSurfaceKHR *)r->surface);", "    r->ok = SDL_Vulkan_CreateSurface(s_window, (VkInstance)r->instance, NULL,\n                                     (VkSurfaceKHR *)r->surface);\n#if defined(__APPLE__) && TARGET_OS_IPHONE\n    extern void host_ios_attach_to_sdl_window(SDL_Window *win);\n    host_ios_attach_to_sdl_window(s_window);\n#endif")
+with open(hp_path, "w") as f:
+    f.write(hp)
+
+vk_path = os.path.join(repo, "tools/xboxrecomp/src/d3d/d3d8_vk.c")
+with open(vk_path, "r") as f:
+    vk = f.read()
+old_min = "    ci.minImageCount = caps.minImageCount < 2 ? 2 : caps.minImageCount;"
+new_min = "#if defined(__APPLE__)\n#include <TargetConditionals.h>\n#endif\n#if defined(__APPLE__) && TARGET_OS_IPHONE\n    ci.minImageCount = 3;\n#else\n    ci.minImageCount = caps.minImageCount < 2 ? 2 : caps.minImageCount;\n#endif"
+if old_min in vk:
+    vk = vk.replace(old_min, new_min, 1)
+with open(vk_path, "w") as f:
+    f.write(vk)
+print("Applied iOS port patches successfully!")
