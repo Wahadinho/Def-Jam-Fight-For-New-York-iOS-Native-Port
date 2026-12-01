@@ -22,3 +22,7 @@ Static XBE recompilation of *Def Jam: Fight for NY* (Original Xbox) ported nativ
 
 ## AI Assistance & Legal Notice
 Parts of the iOS/iPadOS platform adaptation, Liquid Glass UIKit controls, build scripts, and documentation were developed with AI coding assistance and tested on real iPad hardware. This repository contains no copyrighted game files; you must provide your own legally dumped Original Xbox copy of *Def Jam: Fight for NY*.
+
+## Mods & Custom Music
+- Copy extracted **Texture Packs** or **Language Mods** into `On My iPad / iPhone -> Def Jam FFNY -> mods/`, then enable them in-game via **MENU -> Mods**.
+- For **Fighter Mods** (e.g., custom characters with `fighters.json`), compose them first on desktop and copy both `mods/` and `mod-manager/` into your iOS `Def Jam FFNY` Documents folder.
