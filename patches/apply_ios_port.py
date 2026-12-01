@@ -81,5 +81,5 @@ _act = os.path.join(repo, "src/hooks/pc_ui_actions.cpp")
 _at = open(_act).read()
 if "TargetConditionals.h" not in _at: _at = "#include <TargetConditionals.h>\n" + _at
 _om = "#elif defined(__APPLE__)\n    ok = spawn_detached(\"/usr/bin/open\", reveal ? std::vector<std::string>{\"open\", \"-R\", path}\n                                                : std::vector<std::string>{\"open\", path});"
-_nm = "#elif defined(__APPLE__)\n#if TARGET_OS_IPHONE\n    extern \"C\" int host_ios_open_target(const char *target);\n    ok = host_ios_open_target(path.c_str()) != 0;\n#else\n    ok = spawn_detached(\"/usr/bin/open\", reveal ? std::vector<std::string>{\"open\", \"-R\", path}\n                                                : std::vector<std::string>{\"open\", path});\n#endif"
+_nm = "#elif defined(__APPLE__)\n#if TARGET_OS_IPHONE\n    ok = host_ios_open_target(path.c_str()) != 0;\n#else\n    ok = spawn_detached(\"/usr/bin/open\", reveal ? std::vector<std::string>{\"open\", \"-R\", path}\n                                                : std::vector<std::string>{\"open\", path});\n#endif"
 if _om in _at: open(_act, "w").write(_at.replace(_om, _nm, 1))
