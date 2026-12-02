@@ -6,6 +6,25 @@
 #include <unistd.h>
 #include <math.h>
 
+#import <objc/runtime.h>
+static CFTimeInterval s_ios_launch_ts = 0;
+
+@implementation UITextField (FFNYSuppressStartupKeyboard)
++ (void)load {
+    s_ios_launch_ts = CACurrentMediaTime();
+    Method orig = class_getInstanceMethod(self, @selector(becomeFirstResponder));
+    Method swiz = class_getInstanceMethod(self, @selector(ffny_becomeFirstResponder));
+    if (orig && swiz) method_exchangeImplementations(orig, swiz);
+}
+- (BOOL)ffny_becomeFirstResponder {
+    if (CACurrentMediaTime() - s_ios_launch_ts < 3.0) {
+        return NO;
+    }
+    return [self ffny_becomeFirstResponder];
+}
+@end
+
+
 static SDL_Joystick *s_vpad = NULL;
 static SDL_JoystickID s_vpad_id = 0;
 static UIView *s_hud_container = nil;
